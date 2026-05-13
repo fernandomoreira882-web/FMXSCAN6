@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FMX SCANNER 5.5 - APG Taubaté</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+
+<style>
+        :root {
+            --safety-blue: #0056b3;
+            --success-green: #28a745;
+            --danger-red: #dc3545;
+            --warning-orange: #fd7e14;
+            --critical-black: #1a1a1a;
+            --light-bg: #f0f2f5;
+            --white: #ffffff;
+        }
+
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--light-bg); padding-bottom: 60px; overflow-x: hidden; }
+        header { background: var(--safety-blue); color: white; padding: 15px; text-align: center; border-bottom: 3px solid #004494; }
+        header h1 { margin: 0; font-size: 18px; letter-spacing: 1px; font-weight: 900; }
+        header p { margin: 0; font-size: 9px; text-transform: uppercase; opacity: 0.9; }
+
+        nav { display: flex; overflow-x: auto; background: var(--white); border-bottom: 1px solid #ddd; position: sticky; top: 0; z-index: 1000; scrollbar-width: none; }
+        nav button { flex: 0 0 auto; background: none; border: none; padding: 15px 12px; font-weight: bold; color: #666; font-size: 12px; text-transform: uppercase; transition: 0.3s; }
+        nav button.active { color: var(--safety-blue); border-bottom: 4px solid var(--safety-blue); background: #f8f9fa; }
+
+        .container { padding: 12px; max-width: 800px; margin: auto; }
+        .screen { display: none; animation: fadeIn 0.4s ease; }
+        .screen.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card { background: var(--white); border-radius: 8px; padding: 18px; margin-bottom: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); border-left: 6px solid var(--safety-blue); position: relative; }
+        h3 { margin-top: 0; color: var(--safety-blue); font-size: 16px; border-bottom: 1px solid #eee; padding-bottom: 10px; margin-bottom: 15px; text-transform: uppercase; }
+
+        .badge-crit { padding: 4px 10px; border-radius: 4px; color: white; font-size: 10px; font-weight: 900; text-transform: uppercase; display: inline-block; margin-bottom: 8px; }
+        .crit-baixa { background: var(--success-green); }
+        .crit-media { background: var(--warning-orange); }
+        .crit-alta { background: var(--danger-red); }
+        .crit-critica { background: var(--critical-black); box-shadow: 0 0 8px rgba(0,0,0,0.4); }
+
+        label { display: block; margin-top: 10px; font-weight: 800; font-size: 11px; color: #444; }
+        input, select, textarea { width: 100%; padding: 12px; border: 1.5px solid #d1d9e0; border-radius: 6px; margin-top: 4px; font-size: 15px; background: #fff; box-sizing: border-box; }
+        
+        #f-tag { text-align: center; font-weight: bold; text-transform: uppercase; }
+        .btn-main { background: var(--safety-blue); color: white; border: none; padding: 16px; width: 100%; border-radius: 6px; font-size: 15px; font-weight: 900; margin-top: 15px; cursor: pointer; text-transform: uppercase; }
+        .tag-box { background: #eef2f7; padding: 5px 12px; border-radius: 4px; font-weight: 900; color: var(--safety-blue); border: 1px solid #cfd9e6; display: inline-block; }
+        .time-header { background: #343a40; color: white; padding: 10px; border-radius: 4px; margin: 20px 0 10px; font-weight: bold; font-size: 14px; }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; align-items: center; justify-content: center; }
+        .modal-content { background: white; padding: 25px; border-radius: 12px; width: 90%; max-width: 400px; }
+
+        .txt-forte-falha { color: var(--danger-red); font-weight: 900; font-size: 15px; margin: 10px 0 5px 0; }
+        .txt-forte-acao { color: var(--success-green); font-weight: 900; font-size: 15px; margin: 0; }
+        .txt-forte-aviso { color: var(--warning-orange); font-weight: 900; font-size: 14px; margin: 0 0 5px 0; }
+    </style>
+</head>
+<body>
+
+<div id="login-screen" style="padding:30px;max-width:420px;margin:auto;margin-top:80px;">
+    <div class="card" style="text-align:center;">
+        <h2 style="color:var(--safety-blue);">FMX LOGIN</h2>
+        <p style="color:#666;">Acesso restrito manutenção</p>
+
+        <input type="email" id="login-email" placeholder="Email" style="margin-bottom:10px;">
+
+        <input type="password" id="login-senha" placeholder="Senha">
+
+        <button class="btn-main" onclick="loginFMX()">ENTRAR</button>
+    </div>
+</div>    
+
+<div id="app-fmx" style="display:none;">
+
+<header>
+    <h1>FMX SCANNER 5.5</h1>
+    <p>TAUBATÉ MANUTENÇÃO - GESTÃO INDUSTRIAL</p>
+    <button class="btn-main" style="background:#dc3545;" onclick="logoutFMX()">SAIR</button>
+</header>
+
+<nav id="navBar">
+    <button onclick="changeScreen('tela1')" id="nav-tela1" class="active">Registro</button>
+    <button onclick="changeScreen('tela-import')" id="nav-tela-import">Whats</button>
+    <button onclick="changeScreen('tela2')" id="nav-tela2">Análise</button>
+    <button onclick="changeScreen('tela3')" id="nav-tela3">Planos</button>
+    <button onclick="changeScreen('tela4')" id="nav-tela4">KPIs</button>
+    <button onclick="changeScreen('tela6')" id="nav-tela6">Report</button>
+    <button onclick="changeScreen('tela8')" id="nav-tela8">Peças</button>
+    <button onclick="changeScreen('tela5')" id="nav-tela5">Histórico</button>
+    <button onclick="changeScreen('tela7')" id="nav-tela7">Banco</button>
+</nav>
+
+<div id="modalRepro" class="modal">
+    <div class="modal-content">
+        <h3>🔄 Reprogramar Prazo</h3>
+        <p id="repro-info" style="font-weight: bold; color: #666;"></p>
+        <label>Nova Data</label>
+        <input type="date" id="new-date">
+        <button class="btn-main" style="background:var(--warning-orange)" onclick="confirmarRepro()">ATUALIZAR CRONOGRAMA</button>
+        <button class="btn-main" style="background:#eee; color:#333; margin-top:8px;" onclick="closeModal()">FECHAR</button>
+    </div>
+</div>
+
+<div class="container">
+    <section id="tela1" class="screen active">
+        <div id="status-planta"></div>
+        <div id="ranking-falhas"></div>
+        <div id="alerta-reincidencia"></div>
+        <div class="card">
+            <h3>📝 Novo Registro</h3>
+            <label>DATA</label><input type="date" id="f-data">
+            <label>TÉCNICO</label><input type="text" id="f-tecnico" placeholder="Nome">
+            <label>TAG EQUIPAMENTO</label>
+            <input type="text" id="f-tag" list="lista-tags-db" placeholder="DIGITE A TAG" onblur="validarTag(this)">
+            <datalist id="lista-tags-db"></datalist>
+            <label>TIME</label>
+            <select id="f-time"><option>Time 1</option><option>Time 2</option><option>Time 3</option></select>
+            <label>SETOR</label>
+            <select id="f-setor">
+                <option>Mecânica</option><option>Hidráulica</option><option>Pneumática</option>
+                <option>Elétrica</option><option>Robótica</option><option>Processo</option>
+                <option>Operacional</option><option>Engenharia</option>
+            </select>
+            <label>FALHA</label><textarea id="f-falha" rows="2"></textarea>
+            <label>AÇÃO</label><textarea id="f-acao" rows="2"></textarea>
+            <button class="btn-main" onclick="salvarManual()">SALVAR REGISTRO</button>
+        </div>
+    </section>
+
+    <section id="tela-import" class="screen">
+        <div class="card" style="border-left-color: var(--success-green);">
+            <h3>📲 Importar do WhatsApp</h3>
+            <label>Técnico Responsável</label><input type="text" id="imp-tecnico" placeholder="Nome">
+            <label>Time</label>
+            <select id="imp-time"><option>Time 1</option><option>Time 2</option><option>Time 3</option></select>
+            <label>Setor Base</label>
+            <select id="imp-setor">
+                <option>Mecânica</option><option>Hidráulica</option><option>Pneumática</option>
+                <option>Elétrica</option><option>Robótica</option><option>Processo</option>
+                <option>Operacional</option><option>Engenharia</option>
+            </select>
+            <textarea id="imp-texto" rows="10" placeholder="Cole a mensagem aqui..."></textarea>
+            <button class="btn-main" style="background:var(--success-green)" onclick="processarWhats()">PROCESSAR E INTEGRAR</button>
+        </div>
+    </section>
+
+    <section id="tela2" class="screen"><div id="analise-lista"></div></section>
+
+    <section id="tela3" class="screen">
+        <div class="card">
+            <h3>📅 Gerar Pendência</h3>
+            <label>TAG</label><select id="p-tag"></select>
+            <label>Atividade</label><textarea id="p-desc"></textarea>
+            <label>Prazo Final</label><input type="date" id="p-prazo">
+            <label>Responsável</label><input type="text" id="p-resp">
+            <button class="btn-main" onclick="salvarPlano()">REGISTRAR</button>
+        </div>
+        <div id="lista-planos"></div>
+    </section>
+
+    <section id="tela4" class="screen">
+
+<div id="kpi-cards" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:15px;"></div>
+
+<div class="card">
+    <h3>KPIs por Setor (%)</h3>
+    <div style="height:300px;">
+        <canvas id="chartSetores"></canvas>
+    </div>
+</div>
+
+</section>
+
+    <section id="tela6" class="screen">
+
+<div class="card">
+    <input type="text" id="filter-tag" onkeyup="renderReport()" placeholder="Filtrar TAG...">
+
+    <input type="text" id="filter-tec" onkeyup="renderReport()" placeholder="Filtrar Técnico..." style="margin-top:10px;">
+
+    <input type="date" id="filter-data" onchange="renderReport()" style="margin-top:10px;">
+</div>
+
+<div id="report-lista"></div>
+
+</section>
+    
+    <section id="tela8" class="screen">
+    <div class="card">
+        <h3>🔩 Controle de Peças</h3>
+
+        <label>TAG</label>
+        <select id="peca-tag"></select>
+
+        <label>Solicitação Nº</label>
+        <input type="text" id="peca-solicitacao">
+
+        <label>Descrição</label>
+        <textarea id="peca-desc"></textarea>
+
+        <label>Solicitante</label>
+        <input type="text" id="peca-solicitante">
+
+        <label>Data Pedido</label>
+        <input type="date" id="peca-dataPedido">
+
+        <label>Previsão</label>
+        <input type="date" id="peca-previsao">
+        
+        <label>Criticidade</label>
+<select id="peca-criticidade">
+   <option value="BAIXA">BAIXA</option>
+   <option value="MEDIA">MÉDIA</option>
+   <option value="ALTA">ALTA</option>
+   <option value="CRITICA">CRÍTICA</option>
+</select>
+
+        <button class="btn-main" onclick="salvarPeca()">REGISTRAR PEÇA</button>
+    </div>
+
+    <div id="painel-pecas" style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:15px;"></div>
+    
+    <div class="card">
+    <h3>Filtro Criticidade</h3>
+
+    <button class="btn-main" style="background:var(--success-green)" onclick="filtrarPecas('BAIXA')">BAIXA</button>
+
+    <button class="btn-main" style="background:var(--warning-orange)" onclick="filtrarPecas('MEDIA')">MÉDIA</button>
+
+    <button class="btn-main" style="background:var(--danger-red)" onclick="filtrarPecas('ALTA')">ALTA</button>
+
+    <button class="btn-main" style="background:var(--critical-black)" onclick="filtrarPecas('CRITICA')">CRÍTICA</button>
+
+    <button class="btn-main" onclick="renderPecas()">TODAS</button>
+</div>
+
+<div id="lista-pecas"></div>
+</section>
+
+    <section id="tela5" class="screen"><div id="historico-lista"></div></section>
+    
+    <section id="tela7" class="screen">
+        <div class="card">
+            <h3>Backup</h3>
+            <button class="btn-main" onclick="exportarBanco()">EXPORTAR</button>
+            <input type="file" id="importFile" accept=".json" style="margin-top:20px;">
+            <button class="btn-main" style="background:#6c757d" onclick="importarBanco()">RESTAURAR</button>
+        </div>
+    </section>
+</div>
+</div>
+
+<script>
+const firebaseConfig = {
+  apiKey: "AIzaSyBD81j5WRLtsU3cAx52RAw-8_92XW2yeSE",
+  authDomain: "fmx-maintenance.firebaseapp.com",
+  projectId: "fmx-maintenance",
+  storageBucket: "fmx-maintenance.firebasestorage.app",
+  messagingSenderId: "395103383564",
+  appId: "1:395103383564:web:16d33b8bbc83d505b53e29",
+  measurementId: "G-PT8NT5VBYK"
+};
+
+firebase.initializeApp(firebaseConfig);
+
+const dbCloud = firebase.firestore();
+const auth = firebase.auth();
+
+window.dbCloud = dbCloud;
+window.authFMX = auth;
+
+let db = JSON.parse(localStorage.getItem('fmx_db')) || [];
+let planos = JSON.parse(localStorage.getItem('fmx_planos')) || [];
+let pecas = JSON.parse(localStorage.getItem('fmx_pecas')) || [];
+let curIdx = null;
+let chartObj = null;
+let usuarioNivel = "";
+
+const niveis = {
+    "tecnico@fmx.com": "TECNICO",
+    "supervisor@fmx.com": "SUPERVISOR",
+    "admin@fmx.com": "ADMIN"
+};
+
+async function loginFMX(){
+
+    const email = document.getElementById('login-email').value;
+    const senha = document.getElementById('login-senha').value;
+
+    try{
+
+        await authFMX.signInWithEmailAndPassword(email, senha);
+        
+        usuarioNivel = niveis[email] || "TECNICO";
+        aplicarPermissoes();
+
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-fmx').style.display = 'block';
+
+        carregarFirebase();
+
+    }catch(error){
+        alert("Email ou senha inválidos");
+        console.log(error);
+    }
+}
+
+function aplicarPermissoes(){
+
+    if(usuarioNivel === "TECNICO"){
+
+        document.getElementById('nav-tela3').style.display = "none";
+        document.getElementById('nav-tela8').style.display = "none";
+        document.getElementById('nav-tela7').style.display = "none";
+    }
+
+    if(usuarioNivel === "SUPERVISOR"){
+
+        document.getElementById('nav-tela3').style.display = "block";
+        document.getElementById('nav-tela8').style.display = "block";
+        document.getElementById('nav-tela7').style.display = "none";
+    }
+
+    if(usuarioNivel === "ADMIN"){
+
+        document.querySelectorAll('nav button').forEach(btn=>{
+            btn.style.display = "block";
+        });
+    }
+}
+
+async function logoutFMX(){
+    await authFMX.signOut();
+}
+
+   async function salvarLocal() {
+
+    localStorage.setItem('fmx_db', JSON.stringify(db));
+    localStorage.setItem('fmx_planos', JSON.stringify(planos));
+    localStorage.setItem('fmx_pecas', JSON.stringify(pecas));
+
+    if(window.dbCloud){
+
+        await dbCloud.collection("fmx").doc("principal").set({
+            db,
+            planos,
+            pecas,
+            atualizado: new Date().toISOString()
+        });
+    }
+
+    atualizarDatalistTags();
+}
+
+    function validarTag(input) {
+        let valor = input.value.trim().toUpperCase();
+        valor = valor.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.\-]/g, " ");
+        input.value = valor.replace(/\s+/g, " ");
+    }
+
+    function atualizarDatalistTags() {
+        const tags = [...new Set(db.map(i => i.tag))].sort();
+        const dl = document.getElementById('lista-tags-db');
+        const sel = document.getElementById('p-tag');
+        if(dl) dl.innerHTML = tags.map(t => `<option value="${t}">`).join('');
+        if(sel) sel.innerHTML = tags.map(t => `<option>${t}</option>`).join('');
+    }
+
+    function changeScreen(id) {
+        document.querySelectorAll('.screen, nav button').forEach(el => el.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById('nav-' + id).classList.add('active');
+        if(id === 'tela1'){
+   atualizarDatalistTags();
+   renderStatusPlanta();
+   renderRankingFalhas();
+   renderAlertaReincidencia();
+}
+        if(id === 'tela2') renderAnalise();
+        if(id === 'tela3') { atualizarDatalistTags(); renderPlanos(); }
+        if(id === 'tela4') renderKPIs();
+        if(id === 'tela5') renderHistorico();
+        if(id === 'tela6') renderReport();
+        if(id === 'tela8') {
+   atualizarSelectPecas();
+   renderPecas();
+}
+    }
+
+    function renderAnalise() {
+        const div = document.getElementById('analise-lista');
+        if(!div) return;
+        div.innerHTML = '<h3>Análise de Criticidade (15 dias)</h3>';
+        const dataLimite = new Date(); dataLimite.setDate(dataLimite.getDate() - 15);
+        const dbRecente = db.filter(i => new Date(i.data) >= dataLimite);
+        const counts = {};
+        dbRecente.forEach(i => { const key = `${i.tag} | ${i.falha}`; counts[key] = (counts[key] || 0) + 1; });
+        const sorted = Object.entries(counts).sort((a,b) => b[1] - a[1]);
+        sorted.forEach(([info, qtd]) => {
+            let classe = "crit-baixa"; let txt = "BAIXA";
+            if(qtd >= 8) { classe = "crit-critica"; txt = "CRÍTICA"; }
+            else if(qtd >= 5) { classe = "crit-alta"; txt = "ALTA"; }
+            else if(qtd >= 2) { classe = "crit-media"; txt = "MÉDIA"; }
+            div.innerHTML += `<div class="card"><div class="badge-crit ${classe}">${txt}: ${qtd}X</div><p><strong>TAG:</strong> ${info.split('|')[0]}</p><p style="font-weight:bold;">${info.split('|')[1]}</p></div>`;
+        });
+    }
+
+    function renderPlanos() {
+        const div = document.getElementById('lista-planos');
+        if(!div) return;
+        div.innerHTML = '<h3 style="margin-top:20px;">Atividades Pendentes</h3>';
+        const hoje = new Date().toISOString().split('T')[0];
+        planos.forEach((p, i) => {
+            if(p.concluido) return;
+            const atraso = p.prazo < hoje;
+            div.innerHTML += `<div class="card" style="border-left-color: ${atraso ? 'var(--danger-red)' : 'var(--safety-blue)'}"><p><strong>TAG:</strong> ${p.tag}</p><p style="font-weight:bold;">${p.desc}</p><p style="font-size:12px; color:#666;">📅 Prazo: ${p.prazo} | 👤 Resp: ${p.resp}</p>${atraso ? '<div style="color:var(--danger-red); font-weight:900; font-size:11px;">⚠️ PENDÊNCIA VENCIDA</div>' : ''}<div style="display:flex; gap:10px; margin-top:10px;"><button class="btn-main" style="padding:10px; margin:0; background:var(--success-green)" onclick="concluirPlano(${i})">CONCLUIR</button><button class="btn-main" style="padding:10px; margin:0; background:var(--warning-orange)" onclick="openRepro(${i})">REPROGRAMAR</button></div></div>`;
+        });
+    }
+
+    function renderHistorico() {
+        const div = document.getElementById('historico-lista');
+        if(!div) return;
+        div.innerHTML = '<h3>Concluídos (15 dias)</h3>';
+        const dataLimite = new Date(); dataLimite.setDate(dataLimite.getDate() - 15);
+        planos.filter(p => p.concluido).reverse().forEach(p => {
+            const dataFim = p.timestampFim ? new Date(p.timestampFim) : dataLimite;
+            if(dataFim >= dataLimite) {
+                div.innerHTML += `<div class="card" style="border-left-color: var(--success-green);"><div class="tag-box" style="margin-bottom:8px;">✅ ${p.tag}</div><p class="txt-forte-falha" style="color:#1a1a1a">Execução:</p><p class="txt-forte-acao">${p.desc}</p><hr style="border:0; border-top:1px solid #eee; margin:10px 0;"><p style="font-size:11px; color:#666; font-weight:bold;">DATA: ${p.dataFim} | RESP: ${p.resp}</p></div>`;
+            }
+        });
+    }
+
+    function salvarManual() {
+        const tagInput = document.getElementById('f-tag');
+        validarTag(tagInput);
+        if(!tagInput.value) { alert("TAG vazia!"); return; }
+        db.push({ id: Date.now(),
+        criador: authFMX.currentUser.email,
+        data:
+        document.getElementById('f-data').value, tecnico: document.getElementById('f-tecnico').value || "Não informado", tag: tagInput.value, time: document.getElementById('f-time').value, setor: document.getElementById('f-setor').value, falha: document.getElementById('f-falha').value, aviso: "", acao: document.getElementById('f-acao').value });
+        salvarLocal();
+renderStatusPlanta();
+renderRankingFalhas();
+alert("Salvo!");
+    }
+
+    function concluirPlano(i) { planos[i].concluido = true; planos[i].dataFim = new Date().toLocaleDateString('pt-BR'); planos[i].timestampFim = new Date().toISOString(); salvarLocal(); renderPlanos(); }
+    function openRepro(i) { curIdx = i; document.getElementById('repro-info').innerText = planos[i].tag; document.getElementById('modalRepro').style.display = 'flex'; }
+    function closeModal() { document.getElementById('modalRepro').style.display = 'none'; }
+    function confirmarRepro() { const d = document.getElementById('new-date').value; if(d) { planos[curIdx].prazo = d; salvarLocal(); closeModal(); renderPlanos(); } }
+
+    function processarWhats() {
+        const tecnico = document.getElementById('imp-tecnico').value || "WhatsApp";
+        const time = document.getElementById('imp-time').value;
+        const setor = document.getElementById('imp-setor').value;
+        const linhas = document.getElementById('imp-texto').value.split('\n');
+        let tag = ""; let buf = { f: [], a: [], v: [] };
+        const commit = () => { if(tag && (buf.f.length || buf.a.length || buf.v.length)) { db.push({ id: Date.now()+Math.random(), data: new Date().toISOString().split('T')[0], tecnico: tecnico, tag: tag, time: time, setor: setor, falha: buf.f.join(" | "), aviso: buf.v.join(" | "), acao: buf.a.join(" | ") }); } };
+        linhas.forEach(l => { let r = l.trim(); if(!r) return; if(r.includes('❌') || r.includes('⚠️') || r.includes('✅')) { if(r.includes('❌')) buf.f.push(r); if(r.includes('⚠️')) buf.v.push(r.replace('⚠️', 'Aviso:')); if(r.includes('✅')) buf.a.push(r); } else { commit(); tag = r.toUpperCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.\-]/g, " ").trim(); buf = { f: [], a: [], v: [] }; } });
+        commit(); salvarLocal(); alert("Importado!"); changeScreen('tela6');
+    }
+
+    function renderReport() {
+    const div = document.getElementById('report-lista');
+    if(!div) return;
+
+    div.innerHTML = "";
+
+    const fTag = document.getElementById('filter-tag').value.toUpperCase();
+    const fTec = document.getElementById('filter-tec').value.toUpperCase();
+    const fData = document.getElementById('filter-data').value;
+
+    const hoje = new Date().toISOString().split('T')[0];
+
+    ["Time 1", "Time 2", "Time 3"].forEach(t => {
+
+        const filtrados = db.filter(i => {
+            const matchTime = i.time === t;
+            const matchTag = i.tag.includes(fTag);
+            const matchTec = i.tecnico.toUpperCase().includes(fTec);
+            const matchData = fData ? i.data === fData : i.data === hoje;
+
+            return matchTime && matchTag && matchTec && matchData;
+        });
+
+        if(filtrados.length > 0){
+
+            div.innerHTML += `<div class="time-header">👥 ${t}</div>`;
+
+            filtrados.reverse().forEach(item => {
+
+                const horasDesdeCriacao = (Date.now() - item.id) / (1000 * 60 * 60);
+                const podeExcluir =
+    horasDesdeCriacao <= 24 &&
+    (
+        usuarioNivel === "ADMIN" ||
+        usuarioNivel === "SUPERVISOR" ||
+        item.criador === authFMX.currentUser.email
+    );
+
+                div.innerHTML += `
+                <div class="card">
+
+                    ${podeExcluir ? 
+                    `<button class="btn-main" style="background:var(--danger-red);padding:8px;font-size:11px;margin-bottom:10px;" onclick="excluirRegistro(${item.id})">APAGAR (24h)</button>` 
+                    : ''}
+
+                    <span class="tag-box">${item.tag}</span>
+
+                    <small style="float:right;font-weight:bold;">👤 ${item.tecnico}</small>
+
+                    <p class="txt-forte-falha">${item.falha}</p>
+
+                    ${item.aviso ? `<p class="txt-forte-aviso">${item.aviso}</p>` : ''}
+
+                    <p class="txt-forte-acao">${item.acao}</p>
+
+                    <small style="color:#999;">${item.data}</small>
+
+                </div>`;
+            });
+        }
+    });
+}
+
+function excluirRegistro(id){
+    if(confirm("Deseja apagar este registro permanentemente?")){
+        db = db.filter(i => i.id !== id);
+        salvarLocal();
+        renderReport();
+    }
+}
+
+    function renderKPIs() {
+
+    const hoje = new Date().toISOString().split('T')[0];
+    const hojeDB = db.filter(i => i.data === hoje);
+
+    const kpiDiv = document.getElementById('kpi-cards');
+
+    if(kpiDiv){
+
+        const totalFalhas = hojeDB.length;
+
+        const tagCount = {};
+        hojeDB.forEach(i => {
+            tagCount[i.tag] = (tagCount[i.tag] || 0) + 1;
+        });
+
+        const tagTop = Object.entries(tagCount).sort((a,b)=>b[1]-a[1])[0];
+
+        const tecCount = {};
+        hojeDB.forEach(i => {
+            tecCount[i.tecnico] = (tecCount[i.tecnico] || 0) + 1;
+        });
+
+        const tecTop = Object.entries(tecCount).sort((a,b)=>b[1]-a[1])[0];
+
+        const setorCount = {};
+        hojeDB.forEach(i => {
+            setorCount[i.setor] = (setorCount[i.setor] || 0) + 1;
+        });
+
+        const setorTop = Object.entries(setorCount).sort((a,b)=>b[1]-a[1])[0];
+
+        kpiDiv.innerHTML = `
+
+        <div class="card">
+            <h3>📌 Falhas Hoje</h3>
+            <p style="font-size:28px;font-weight:bold;">${totalFalhas}</p>
+        </div>
+
+        <div class="card">
+            <h3>🏷 TAG Crítica</h3>
+            <p style="font-size:18px;font-weight:bold;">${tagTop ? tagTop[0] : '-'}</p>
+        </div>
+
+        <div class="card">
+            <h3>👤 Técnico Destaque</h3>
+            <p style="font-size:18px;font-weight:bold;">${tecTop ? tecTop[0] : '-'}</p>
+        </div>
+
+        <div class="card">
+            <h3>⚠ Setor Crítico</h3>
+            <p style="font-size:18px;font-weight:bold;">${setorTop ? setorTop[0] : '-'}</p>
+        </div>
+        `;
+    }
+
+    const ctx = document.getElementById('chartSetores');
+    if(!ctx) return;
+
+    const setores = [
+        "Mecânica",
+        "Hidráulica",
+        "Pneumática",
+        "Elétrica",
+        "Robótica",
+        "Processo",
+        "Operacional",
+        "Engenharia"
+    ];
+
+    const valores = setores.map(s => db.filter(i => i.setor === s).length);
+
+    if(chartObj) chartObj.destroy();
+
+    chartObj = new Chart(ctx.getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: setores,
+            datasets: [{
+                data: valores,
+                backgroundColor: '#0056b3'
+            }]
+        },
+        options: {
+            maintainAspectRatio: false
+        }
+    });
+}
+
+function filtrarKPI(tipo, valor){
+
+    changeScreen('tela6');
+
+    const div = document.getElementById('report-lista');
+    div.innerHTML = "";
+
+    let filtrados = db;
+
+    if(tipo === 'TAG'){
+        filtrados = db.filter(i => i.tag === valor);
+    }
+
+    if(tipo === 'TEC'){
+        filtrados = db.filter(i => i.tecnico === valor);
+    }
+
+    if(tipo === 'SETOR'){
+        filtrados = db.filter(i => i.setor === valor);
+    }
+
+    ["Time 1","Time 2","Time 3"].forEach(t=>{
+
+        const itens = filtrados.filter(i=>i.time===t);
+
+        if(itens.length){
+
+            div.innerHTML += `<div class="time-header">${t}</div>`;
+
+            itens.reverse().forEach(item=>{
+
+                div.innerHTML += `
+                <div class="card">
+                    <span class="tag-box">${item.tag}</span>
+                    <small style="float:right;">👤 ${item.tecnico}</small>
+                    <p class="txt-forte-falha">${item.falha}</p>
+                    <p class="txt-forte-acao">${item.acao}</p>
+                    <small>${item.data}</small>
+                </div>`;
+            });
+        }
+    });
+}
+
+function renderStatusPlanta(){
+
+    const hoje = new Date().toISOString().split('T')[0];
+
+    const hojeDB = db.filter(i => 
+        String(i.data).includes(hoje)
+    );
+
+    const div = document.getElementById('status-planta');
+    if(!div) return;
+
+    let status = "🟢 OPERAÇÃO ESTÁVEL";
+    let cor = "var(--success-green)";
+
+    if(hojeDB.length >= 10){
+        status = "🟡 ATENÇÃO OPERACIONAL";
+        cor = "var(--warning-orange)";
+    }
+
+    if(hojeDB.length >= 20){
+        status = "🔴 ESTADO CRÍTICO";
+        cor = "var(--danger-red)";
+    }
+
+    div.innerHTML = `
+        <div class="card" style="border-left-color:${cor}; text-align:center;">
+            <h3>Status Geral da Planta</h3>
+            <p style="font-size:22px;font-weight:bold;color:${cor};">${status}</p>
+            <small>${hojeDB.length} falhas registradas hoje</small>
+        </div>
+    `;
+}
+
+function renderRankingFalhas(){
+
+    const hoje = new Date().toISOString().split('T')[0];
+    const hojeDB = db.filter(i => i.data === hoje);
+
+    const div = document.getElementById('ranking-falhas');
+    if(!div) return;
+
+    const contagem = {};
+
+    hojeDB.forEach(i=>{
+        contagem[i.tag] = (contagem[i.tag] || 0) + 1;
+    });
+
+    const ranking = Object.entries(contagem)
+        .sort((a,b)=>b[1]-a[1])
+        .slice(0,5);
+
+    if(ranking.length === 0){
+        div.innerHTML = "";
+        return;
+    }
+
+    div.innerHTML = `
+    <div class="card">
+        <h3>🔥 Top Reincidências Hoje</h3>
+        ${ranking.map((r,i)=>`
+            <p style="font-weight:bold;">
+                ${i+1}º ${r[0]} → ${r[1]}x
+            </p>
+        `).join('')}
+    </div>
+    `;
+}
+
+function renderAlertaReincidencia(){
+
+    const hoje = new Date().toISOString().split('T')[0];
+    const hojeDB = db.filter(i => i.data === hoje);
+
+    const div = document.getElementById('alerta-reincidencia');
+    if(!div) return;
+
+    const contagem = {};
+
+    hojeDB.forEach(i=>{
+        contagem[i.tag] = (contagem[i.tag] || 0) + 1;
+    });
+
+    const criticos = Object.entries(contagem)
+        .filter(([tag,qtd]) => qtd >= 3);
+
+    if(criticos.length === 0){
+        div.innerHTML = "";
+        return;
+    }
+
+    div.innerHTML = `
+    <div class="card" style="border-left-color:var(--danger-red)">
+        <h3>⚠ ALERTA DE CAUSA RAIZ</h3>
+
+        ${criticos.map(c=>`
+            <p style="font-weight:bold;color:var(--danger-red)">
+                TAG ${c[0]} com ${c[1]} reincidências
+            </p>
+        `).join('')}
+
+        <small>Recomendado abrir investigação técnica.</small>
+    </div>
+    `;
+}
+
+    function salvarPlano() { planos.push({ tag: document.getElementById('p-tag').value, desc: document.getElementById('p-desc').value, prazo: document.getElementById('p-prazo').value, resp: document.getElementById('p-resp').value, concluido: false }); salvarLocal(); renderPlanos(); alert("Ativado!"); }
+    function exportarBanco() { const blob = new Blob([JSON.stringify({db, planos})], {type: "application/json"}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = "fmx_backup.json"; a.click(); }
+    function importarBanco() { const file = document.getElementById('importFile').files[0]; if(!file) return; const reader = new FileReader(); reader.onload = (e) => { const d = JSON.parse(e.target.result); db = d.db; planos = d.planos; salvarLocal(); location.reload(); }; reader.readAsText(file); }
+    function atualizarSelectPecas() {
+    const tags = [...new Set(db.map(i => i.tag))].sort();
+    const sel = document.getElementById('peca-tag');
+    if(sel) sel.innerHTML = tags.map(t => `<option>${t}</option>`).join('');
+}
+
+function salvarPeca() {
+    const nova = {
+        id: Date.now(),
+        tag: document.getElementById('peca-tag').value,
+        solicitacao: document.getElementById('peca-solicitacao').value,
+        descricao: document.getElementById('peca-desc').value,
+        solicitante: document.getElementById('peca-solicitante').value,
+        dataPedido: document.getElementById('peca-dataPedido').value,
+        previsao: document.getElementById('peca-previsao').value,
+        criticidade: document.getElementById('peca-criticidade').value,
+        status: "PENDENTE",
+        recebidoPor: "",
+        dataRecebimento: ""
+    };
+
+    pecas.push(nova);
+    salvarLocal();
+    renderPecas();
+    alert("Peça registrada!");
+}
+
+function filtrarPecas(nivel){
+    const div = document.getElementById('lista-pecas');
+    div.innerHTML = "<h3>Peças Filtradas</h3>";
+
+    pecas
+      .filter(p => p.status === "PENDENTE" && p.criticidade === nivel)
+      .reverse()
+      .forEach(p => {
+
+        div.innerHTML += `
+        <div class="card">
+            <span class="tag-box">${p.tag}</span>
+            <p><strong>SC:</strong> ${p.solicitacao}</p>
+            <p><strong>Descrição:</strong> ${p.descricao}</p>
+            <p><strong>Criticidade:</strong> ${p.criticidade}</p>
+            <p><strong>Previsão:</strong> ${p.previsao}</p>
+        </div>`;
+      });
+}
+
+function renderPecas() {
+    const div = document.getElementById('lista-pecas');
+    const painel = document.getElementById('painel-pecas');
+
+const pendentes = pecas.filter(p=>p.status==="PENDENTE").length;
+const concluidas = pecas.filter(p=>p.status==="CONCLUIDO").length;
+
+const atrasadas = pecas.filter(p=>{
+   if(p.status !== "PENDENTE") return false;
+
+   const dias = Math.floor((new Date() - new Date(p.dataPedido)) / (1000*60*60*24));
+
+   return (
+      (p.criticidade==="BAIXA" && dias>7) ||
+      (p.criticidade==="MÉDIA" && dias>15) ||
+      (p.criticidade==="ALTA" && dias>30)
+   );
+}).length;
+
+const criticas = pecas.filter(p=>{
+   const dias = Math.floor((new Date() - new Date(p.dataPedido)) / (1000*60*60*24));
+   return p.criticidade==="ALTA" && dias>30;
+}).length;
+
+painel.innerHTML = `
+<div class="card"><strong>🔩 ${pendentes}</strong><br>Pendentes</div>
+<div class="card"><strong>⚠️ ${atrasadas}</strong><br>Atrasadas</div>
+<div class="card"><strong>🚨 ${criticas}</strong><br>Críticas</div>
+<div class="card"><strong>✅ ${concluidas}</strong><br>Concluídas</div>
+`;
+    if(!div) return;
+
+    div.innerHTML = "<h3>Peças Pendentes</h3>";
+
+    pecas.filter(p=>p.status==="PENDENTE").reverse().forEach((p,i)=>{
+
+    const hoje = new Date();
+    const pedido = new Date(p.dataPedido);
+    const dias = Math.floor((hoje - pedido) / (1000*60*60*24));
+
+    let statusTxt = "NORMAL";
+    let statusCor = "var(--success-green)";
+
+    if(p.criticidade === "BAIXA" && dias > 7){
+    statusTxt = "ATRASADA";
+    statusCor = "var(--warning-orange)";
+}
+
+if(p.criticidade === "MÉDIA" && dias > 15){
+    statusTxt = "ATRASADA";
+    statusCor = "var(--danger-red)";
+}
+
+if(p.criticidade === "ALTA" && dias > 30){
+    statusTxt = "CRÍTICA ⚠ COBRAR SUPRIMENTOS";
+    statusCor = "var(--critical-black)";
+}
+        div.innerHTML += `
+        <div class="card">
+            <span class="tag-box">${p.tag}</span>
+            <p><strong>Solicitação Nº:</strong> ${p.solicitacao}</p>
+            <p><strong>Descrição:</strong> ${p.descricao}</p>
+            <p><strong>Solicitante:</strong> ${p.solicitante}</p>
+            <p><strong>Pedido:</strong> ${p.dataPedido}</p>
+            <p><strong>Previsão:</strong> ${p.previsao}</p>
+            <p style="color:${statusCor}; font-weight:bold;">
+STATUS: ${statusTxt}
+</p>
+<p><strong>Dias em aberto:</strong> ${dias}</p>
+
+            <input type="text" id="rec-nome-${p.id}" placeholder="Quem recebeu">
+            <input type="date" id="rec-data-${p.id}">
+
+            <div id="edit-box-${p.id}" style="display:none;">
+    <input type="text" id="edit-sc-${p.id}" value="${p.solicitacao}" placeholder="Número SC">
+    <input type="date" id="edit-prev-${p.id}" value="${p.previsao}">
+    <button class="btn-main" style="background:var(--warning-orange)" onclick="editarPeca(${p.id})">SALVAR EDIÇÃO</button>
+</div>
+
+<button class="btn-main" style="background:var(--warning-orange)" onclick="preencherEdicao(${p.id})">EDITAR</button>
+<button class="btn-main" onclick="receberPeca(${p.id})">RECEBER</button>
+            <button class="btn-main" style="background:var(--danger-red)" onclick="excluirPeca(${p.id})">EXCLUIR</button>
+        </div>`;
+    });
+}
+
+function receberPeca(id){
+    const idx = pecas.findIndex(p=>p.id===id);
+
+    pecas[idx].recebidoPor = document.getElementById(`rec-nome-${id}`).value;
+    pecas[idx].dataRecebimento = document.getElementById(`rec-data-${id}`).value;
+    pecas[idx].status = "CONCLUIDO";
+
+    salvarLocal();
+    renderPecas();
+    renderHistorico();
+}
+
+function excluirPeca(id){
+    pecas = pecas.filter(p=>p.id!==id);
+    salvarLocal();
+    renderPecas();
+}
+
+const salvarLocalOriginal = salvarLocal;
+
+salvarLocal = function() {
+    salvarLocalOriginal();
+    localStorage.setItem('fmx_pecas', JSON.stringify(pecas));
+};
+
+const renderHistoricoOriginal = renderHistorico;
+
+renderHistorico = function() {
+    renderHistoricoOriginal();
+
+    const div = document.getElementById('historico-lista');
+
+    pecas.filter(p=>p.status==="CONCLUIDO").reverse().forEach(p=>{
+        div.innerHTML += `
+        <div class="card" style="border-left-color:var(--success-green)">
+            <span class="tag-box">${p.tag}</span>
+            <p><strong>Solicitação:</strong> ${p.solicitacao}</p>
+            <p>${p.descricao}</p>
+            <p><strong>Recebido por:</strong> ${p.recebidoPor}</p>
+            <p><strong>Data:</strong> ${p.dataRecebimento}</p>
+            <p style="color:green;font-weight:bold;">✅ PEÇA CONCLUÍDA</p>
+        </div>`;
+    });
+};
+
+function editarPeca(id){
+    const idx = pecas.findIndex(p=>p.id===id);
+
+    pecas[idx].solicitacao = document.getElementById(`edit-sc-${id}`).value;
+    pecas[idx].previsao = document.getElementById(`edit-prev-${id}`).value;
+
+    salvarLocal();
+    renderPecas();
+}
+
+function preencherEdicao(id){
+    const box = document.getElementById(`edit-box-${id}`);
+    box.style.display = box.style.display === 'block' ? 'none' : 'block';
+}
+
+async function carregarFirebase(){
+
+    if(!window.dbCloud) return;
+
+    const docSnap = await dbCloud.collection("fmx").doc("principal").get();
+
+    if(docSnap.exists){
+        const dados = docSnap.data();
+
+        db = dados.db || [];
+        planos = dados.planos || [];
+        pecas = dados.pecas || [];
+    }
+
+    atualizarDatalistTags();
+    renderReport();
+    renderPecas();
+    renderPlanos();
+    renderKPIs();
+}
+
+carregarFirebase().then(() => {
+    document.getElementById('f-data').value =
+        new Date().toISOString().split('T')[0];
+});
+
+authFMX.onAuthStateChanged(user => {
+
+    if(user){
+        document.getElementById('login-screen').style.display = 'none';
+        document.getElementById('app-fmx').style.display = 'block';
+        carregarFirebase();
+    }else{
+        document.getElementById('login-screen').style.display = 'block';
+        document.getElementById('app-fmx').style.display = 'none';
+    }
+});
+</script>
+</body>
+</html>
